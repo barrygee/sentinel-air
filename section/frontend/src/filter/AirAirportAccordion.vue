@@ -2,16 +2,20 @@
   <div class="apt-acc-body">
     <AirLocationGrid :coords="airport.coords" />
     <BaseDataGrid title="FREQUENCIES">
-      <TuneFrequencyCell
-        v-for="frequency in frequencies"
-        :key="frequency.label"
-        class="apt-acc-freq"
-        :label="frequency.label.toUpperCase()"
-        :frequency="frequency.display"
-        :mode="frequency.mode"
-        :sdr-connected="sdrConnected"
-        @tune="emit('tune', frequency)"
-      />
+      <template v-for="frequency in frequencies" :key="frequency.label">
+        <TuneFrequencyCell
+          v-if="canListen"
+          class="apt-acc-freq"
+          :label="frequency.label.toUpperCase()"
+          :frequency="frequency.display"
+          :mode="frequency.mode"
+          :sdr-connected="sdrConnected"
+          @tune="emit('tune', frequency)"
+        />
+        <BaseDataCell v-else class="apt-acc-freq" :label="frequency.label.toUpperCase()">
+          {{ frequency.display }}<span class="ba-data-cell-mode"> · {{ frequency.mode }}</span>
+        </BaseDataCell>
+      </template>
     </BaseDataGrid>
     <div v-if="showTuneNotice" class="apt-acc-notice" role="status">
       Connect an SDR before tuning
@@ -22,9 +26,11 @@
 <script setup lang="ts">
 /**
  * An expanded airport row in the Air FILTER pane: its location and its airband
- * channels, each tunable on the connected SDR. The pane does the tuning.
+ * channels. With the SDR section beside Air, each channel tunes the connected
+ * SDR (the pane does the tuning); without it, they are plain text.
  */
 import { computed } from 'vue'
+import BaseDataCell from '@sentinel/ui/base/BaseDataCell.vue'
 import BaseDataGrid from '@sentinel/ui/base/BaseDataGrid.vue'
 import TuneFrequencyCell from '@sentinel/ui/base/TuneFrequencyCell.vue'
 import AirLocationGrid from './AirLocationGrid.vue'
@@ -35,6 +41,8 @@ import './AirAirportAccordion.css'
 
 const props = defineProps<{
   airport: AirportResult
+  /** Whether the app has the SDR section, so a channel can be tuned to. */
+  canListen: boolean
   sdrConnected: boolean
   /** A tune was tried with no SDR connected: say so under the channels. */
   showTuneNotice: boolean

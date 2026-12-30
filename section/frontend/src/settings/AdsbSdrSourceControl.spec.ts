@@ -7,8 +7,8 @@ import { nextTick } from 'vue'
 import AdsbSdrSourceControl from './AdsbSdrSourceControl.vue'
 import { useSettingsStore } from '@sentinel/shell-api/stores/settings'
 import * as adsbSourceApi from '../services/adsbSourceApi'
-import { provideFakeRadio, provideFakeRadioSites } from '@sentinel/shell-api/testing/fakeRadio'
-import type { RadioSummary } from '@sentinel/shell-api/shell/radioCapability'
+import { provideFakeReceivers, provideFakeRadioSites } from '@sentinel/shell-api/testing/fakeRadio'
+import type { RadioSummary } from '@sentinel/shell-api/shell/receiversCapability'
 import type {
   RadioSiteDevice,
   RadioSiteDevices,
@@ -170,10 +170,10 @@ describe('AdsbSdrSourceControl', () => {
       // An unreachable host lists no devices at all. Without its own row the
       // saved choice read "Not set", while the SDR section — reading the same
       // saved setting — padlocked that radio for ADS-B.
-      let fakeRadio: ReturnType<typeof provideFakeRadio>
+      let fakeReceivers: ReturnType<typeof provideFakeReceivers>
 
       beforeEach(() => {
-        fakeRadio = provideFakeRadio()
+        fakeReceivers = provideFakeReceivers()
         vi.spyOn(adsbSourceApi, 'getAdsbSource').mockResolvedValue({
           configured: true,
           sdr_manager_host_id: 1,
@@ -184,7 +184,7 @@ describe('AdsbSdrSourceControl', () => {
       })
 
       afterEach(() => {
-        fakeRadio.withdraw()
+        fakeReceivers.withdraw()
       })
 
       function selectedRadio(name: string, hostId = 1): RadioSummary {
@@ -199,7 +199,7 @@ describe('AdsbSdrSourceControl', () => {
       }
 
       it('keeps it selected, named after its radio, and says the host is unreachable', async () => {
-        fakeRadio.listRadios.mockResolvedValue([selectedRadio('Nooelec NESDR')])
+        fakeReceivers.listRadios.mockResolvedValue([selectedRadio('Nooelec NESDR')])
 
         const wrapper = mount(AdsbSdrSourceControl)
         await flushPromises()
@@ -216,7 +216,7 @@ describe('AdsbSdrSourceControl', () => {
 
       it('falls back to the device id when no radio streams from it', async () => {
         // A radio on another host with the same device id must not lend its name.
-        fakeRadio.listRadios.mockResolvedValue([selectedRadio('Shed radio', 2)])
+        fakeReceivers.listRadios.mockResolvedValue([selectedRadio('Shed radio', 2)])
 
         const wrapper = mount(AdsbSdrSourceControl)
         await flushPromises()
@@ -227,7 +227,7 @@ describe('AdsbSdrSourceControl', () => {
       })
 
       it('falls back to the device id when its radio is unnamed', async () => {
-        fakeRadio.listRadios.mockResolvedValue([selectedRadio('')])
+        fakeReceivers.listRadios.mockResolvedValue([selectedRadio('')])
 
         const wrapper = mount(AdsbSdrSourceControl)
         await flushPromises()
@@ -240,7 +240,7 @@ describe('AdsbSdrSourceControl', () => {
       it('drops the note once the host answers again', async () => {
         vi.useFakeTimers()
         try {
-          fakeRadio.listRadios.mockResolvedValue([selectedRadio('Nooelec NESDR')])
+          fakeReceivers.listRadios.mockResolvedValue([selectedRadio('Nooelec NESDR')])
           const wrapper = mount(AdsbSdrSourceControl)
           await flushPromises()
           expect(wrapper.text()).toContain('host is not reachable')
@@ -536,7 +536,7 @@ describe('AdsbSdrSourceControl', () => {
   })
 
   describe('devices another section decodes on', () => {
-    let fakeRadio: ReturnType<typeof provideFakeRadio>
+    let fakeReceivers: ReturnType<typeof provideFakeReceivers>
 
     function radioOn(id: number, deviceId: string): RadioSummary {
       return {
@@ -557,16 +557,19 @@ describe('AdsbSdrSourceControl', () => {
     }
 
     beforeEach(() => {
-      fakeRadio = provideFakeRadio()
+      fakeReceivers = provideFakeReceivers()
       serveFleet(fleet(device({ deviceId: 'serial:AAA' }), device({ deviceId: 'serial:BBB' })))
     })
 
     afterEach(() => {
-      fakeRadio.withdraw()
+      fakeReceivers.withdraw()
     })
 
     it('locks a device whose radio decodes AIS or APRS, and ignores a click on it', async () => {
-      fakeRadio.listRadios.mockResolvedValue([radioOn(7, 'serial:AAA'), radioOn(8, 'serial:BBB')])
+      fakeReceivers.listRadios.mockResolvedValue([
+        radioOn(7, 'serial:AAA'),
+        radioOn(8, 'serial:BBB'),
+      ])
       useSettingsStore().setSetting('sdr', 'ais_radio_id', 7)
 
       const wrapper = mount(AdsbSdrSourceControl)
@@ -579,7 +582,7 @@ describe('AdsbSdrSourceControl', () => {
     })
 
     it('follows a reservation applied in another card without a reload', async () => {
-      fakeRadio.listRadios.mockResolvedValue([radioOn(7, 'serial:BBB')])
+      fakeReceivers.listRadios.mockResolvedValue([radioOn(7, 'serial:BBB')])
       const wrapper = mount(AdsbSdrSourceControl)
       await flushPromises()
       expect(lockText(wrapper, '1:serial:BBB')).toBeNull()
@@ -595,7 +598,7 @@ describe('AdsbSdrSourceControl', () => {
         sdr_manager_host_id: 1,
         sdr_manager_device_id: 'serial:AAA',
       })
-      fakeRadio.listRadios.mockResolvedValue([radioOn(7, 'serial:AAA')])
+      fakeReceivers.listRadios.mockResolvedValue([radioOn(7, 'serial:AAA')])
       useSettingsStore().setSetting('sdr', 'aprs_radio_id', 7)
 
       const wrapper = mount(AdsbSdrSourceControl)
@@ -605,7 +608,7 @@ describe('AdsbSdrSourceControl', () => {
     })
 
     it('still lists every device, unlocked, when the radios cannot be read', async () => {
-      fakeRadio.listRadios.mockRejectedValue(new Error('hub down'))
+      fakeReceivers.listRadios.mockRejectedValue(new Error('hub down'))
       useSettingsStore().setSetting('sdr', 'ais_radio_id', 7)
 
       const wrapper = mount(AdsbSdrSourceControl)

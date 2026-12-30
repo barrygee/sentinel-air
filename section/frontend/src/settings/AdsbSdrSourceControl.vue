@@ -37,7 +37,7 @@ import SettingsDropdown, {
   type SettingsDropdownOption,
 } from '@sentinel/ui/base/SettingsDropdown.vue'
 import { getCapability } from '@sentinel/shell-api/shell/capabilities'
-import type { RadioSummary } from '@sentinel/shell-api/shell/radioCapability'
+import type { RadioSummary } from '@sentinel/shell-api/shell/receiversCapability'
 import {
   deviceReservation,
   reservationLabel,
@@ -149,7 +149,7 @@ async function loadDevices(): Promise<void> {
   const fleet = (await getCapability('radioSites')?.listDevices()) ?? { hostCount: 0, hosts: [] }
   hostCount.value = fleet.hostCount
   try {
-    radios.value = (await getCapability('radio')?.listRadios()) ?? []
+    radios.value = (await getCapability('receivers')?.listRadios()) ?? []
   } catch {
     // Without the radio list nothing can be shown as locked; the devices still list.
     radios.value = []

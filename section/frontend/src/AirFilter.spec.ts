@@ -41,7 +41,7 @@ import { MILITARY_BASES_DATA } from './controls/military-bases/MilitaryBasesCont
 import { useAirNotifStore } from './stores/airNotif'
 import { useAirStore } from './stores/air'
 import { useNotificationsStore } from '@sentinel/shell-api/stores/notifications'
-import { provideFakeRadio } from '@sentinel/shell-api/testing/fakeRadio'
+import { provideFakeListening } from '@sentinel/shell-api/testing/fakeRadio'
 
 interface PlaneProps {
   hex: string
@@ -599,33 +599,48 @@ describe('AirFilter', () => {
       }
     })
 
-    it('shows an inline notice instead of tuning when no SDR section provides a radio', async () => {
+    it('offers no tuning when the app has no SDR section', async () => {
       const wrapper = mountFilter(makeAdsb([]))
       await setCategory('airports')
       await wrapper.find('.bfp-result-option').trigger('click')
-      await wrapper.find('.apt-acc-freq').trigger('click')
-      const notice = wrapper.find('.apt-acc-notice')
-      expect(notice.exists()).toBe(true)
-      // A status region, so screen readers announce why nothing tuned.
-      expect(notice.attributes('role')).toBe('status')
+      const tower = wrapper.get('.apt-acc-freq')
+      expect(tower.text()).toContain('118.500 · AM')
+      expect(wrapper.find('button.apt-acc-freq').exists()).toBe(false)
+      await tower.trigger('click')
+      expect(wrapper.find('.apt-acc-notice').exists()).toBe(false)
+    })
+
+    it('makes the frequencies tunable once an SDR section provides listening', async () => {
+      const listening = provideFakeListening({ connected: true })
+      try {
+        const wrapper = mountFilter(makeAdsb([]))
+        await setCategory('airports')
+        await wrapper.find('.bfp-result-option').trigger('click')
+        expect(wrapper.findAll('button.apt-acc-freq')).toHaveLength(2)
+      } finally {
+        listening.withdraw()
+      }
     })
 
     it('shows the notice, and does not tune, when the radio is not connected', async () => {
-      const radio = provideFakeRadio({ connected: false })
+      const listening = provideFakeListening({ connected: false })
       try {
         const wrapper = mountFilter(makeAdsb([]))
         await setCategory('airports')
         await wrapper.find('.bfp-result-option').trigger('click')
         await wrapper.find('.apt-acc-freq').trigger('click')
-        expect(wrapper.find('.apt-acc-notice').exists()).toBe(true)
-        expect(radio.tune).not.toHaveBeenCalled()
+        const notice = wrapper.find('.apt-acc-notice')
+        expect(notice.exists()).toBe(true)
+        // A status region, so screen readers announce why nothing tuned.
+        expect(notice.attributes('role')).toBe('status')
+        expect(listening.tune).not.toHaveBeenCalled()
       } finally {
-        radio.withdraw()
+        listening.withdraw()
       }
     })
 
-    it('tunes the SDR through the radio capability and posts a notification when connected', async () => {
-      const radio = provideFakeRadio({ connected: true })
+    it('tunes the SDR through the listening capability and posts a notification when connected', async () => {
+      const listening = provideFakeListening({ connected: true })
       try {
         const notifs = useNotificationsStore()
         const addSpy = vi.spyOn(notifs, 'add')
@@ -633,12 +648,12 @@ describe('AirFilter', () => {
         await setCategory('airports')
         await wrapper.find('.bfp-result-option').trigger('click')
         await wrapper.find('.apt-acc-freq').trigger('click')
-        expect(radio.tune).toHaveBeenCalledTimes(1)
-        expect(radio.tune.mock.calls[0]![0]).toMatchObject({ mode: 'AM', hz: 118_500_000 })
+        expect(listening.tune).toHaveBeenCalledTimes(1)
+        expect(listening.tune.mock.calls[0]![0]).toMatchObject({ mode: 'AM', hz: 118_500_000 })
         expect(wrapper.find('.apt-acc-notice').exists()).toBe(false)
         expect(addSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'system' }))
       } finally {
-        radio.withdraw()
+        listening.withdraw()
       }
     })
   })

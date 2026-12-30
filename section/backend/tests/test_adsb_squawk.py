@@ -617,9 +617,10 @@ class TestWatchIntervalDefaults:
         import json
         from pathlib import Path
 
-        seeded = json.loads((Path(__file__).resolve().parents[5] / "backend" / "default_config.json").read_text())[
-            "air"
-        ]
+        from backend import config
+
+        # Beside the platform's code, wherever the app that runs this mounts it.
+        seeded = json.loads((Path(config.__file__).parent / "default_config.json").read_text())["air"]
         assert seeded["squawkWatchOffgridIntervalSec"] == 20
         assert "squawkWatchOnlineIntervalSec" not in seeded
 

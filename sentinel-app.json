@@ -1,0 +1,7 @@
+{
+    "id": "air",
+    "title": "Sentinel Air",
+    "portBase": 8110,
+    "components": ["air", "radio", "sdr-manager-remote", "docs"],
+    "decoders": ["adsb"]
+}

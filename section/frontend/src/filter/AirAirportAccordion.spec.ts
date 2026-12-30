@@ -16,10 +16,16 @@ const AIRPORT: AirportResult = {
 }
 
 function mountAccordion(
-  overrides: Partial<{ sdrConnected: boolean; showTuneNotice: boolean }> = {},
+  overrides: Partial<{ canListen: boolean; sdrConnected: boolean; showTuneNotice: boolean }> = {},
 ) {
   return mount(AirAirportAccordion, {
-    props: { airport: AIRPORT, sdrConnected: true, showTuneNotice: false, ...overrides },
+    props: {
+      airport: AIRPORT,
+      canListen: true,
+      sdrConnected: true,
+      showTuneNotice: false,
+      ...overrides,
+    },
   })
 }
 
@@ -68,11 +74,37 @@ describe('AirAirportAccordion', () => {
     const wrapper = mount(AirAirportAccordion, {
       props: {
         airport: { ...AIRPORT, freqs: { tower: '', radar: '', approach: '', atis: '' } },
+        canListen: true,
         sdrConnected: true,
         showTuneNotice: false,
       },
     })
     expect(wrapper.findAll('.apt-acc-freq')).toHaveLength(0)
+  })
+
+  it('shows each channel as plain text when the app has no SDR section', async () => {
+    const wrapper = mountAccordion({ canListen: false, sdrConnected: false })
+    const channels = wrapper.findAll('.apt-acc-freq')
+    expect(channels.map((cell) => cell.get('.ba-data-cell-label').text())).toEqual([
+      'TOWER',
+      'APPROACH',
+      'ATIS',
+    ])
+    expect(channels.map((cell) => cell.get('.ba-data-cell-value').text())).toEqual([
+      '118.500 · AM',
+      '134.975 · AM',
+      '113.750 / 113.760 · AM',
+    ])
+    expect(wrapper.find('button').exists()).toBe(false)
+    await channels[0]!.trigger('click')
+    expect(wrapper.emitted('tune')).toBeUndefined()
+  })
+
+  it('has no axe violations with plain-text channels', async () => {
+    const wrapper = mountAccordion({ canListen: false, sdrConnected: false })
+    expect(
+      await axe(wrapper.element, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
   })
 
   it('has no axe violations with the notice showing', async () => {

@@ -34,6 +34,7 @@
       <AirAirportAccordion
         v-else
         :airport="airportFor(item.key)!"
+        :can-listen="canListen"
         :sdr-connected="sdrConnected"
         :show-tune-notice="tuneNotice === item.key"
         @tune="tuneFreq(airportFor(item.key)!, $event)"
@@ -59,7 +60,7 @@ import { storeToRefs } from 'pinia'
 import { useDocumentEvent } from '@sentinel/ui/composables/useDocumentEvent'
 import BaseFilterPanel, { type FilterPanelItem } from '@sentinel/ui/base/BaseFilterPanel.vue'
 import { useNotificationsStore } from '@sentinel/shell-api/stores/notifications'
-import { useRadio } from '@sentinel/shell-api/shell/useRadio'
+import { useListening } from '@sentinel/shell-api/shell/useListening'
 import { AIRPORTS_DATA } from './controls/airports/AirportsControl'
 import { MILITARY_BASES_DATA } from './controls/military-bases/MilitaryBasesControl'
 import type { AdsbLiveControl } from './controls/adsb/AdsbLiveControl'
@@ -92,7 +93,7 @@ const props = defineProps<{
 
 const notificationsStore = useNotificationsStore()
 const airNotifStore = useAirNotifStore()
-const { radio, connected: sdrConnected } = useRadio()
+const { listening, available: canListen, connected: sdrConnected } = useListening()
 const airStore = useAirStore()
 
 const panelRef = useTemplateRef<InstanceType<typeof BaseFilterPanel>>('panelRef')
@@ -316,14 +317,15 @@ function openAirport(airport: AirportResult) {
 }
 
 // Tune the connected SDR to a clicked frequency. If no radio is connected, show
-// a subtle inline notice instead of attempting to tune.
+// a subtle inline notice instead of attempting to tune. Without the SDR section
+// the frequencies are plain text, so nothing calls this.
 function tuneFreq(airport: AirportResult, frequency: AirportFreq) {
-  if (!radio.value || !sdrConnected.value) {
+  if (!listening.value || !sdrConnected.value) {
     tuneNotice.value = airport.icao
     return
   }
   tuneNotice.value = null
-  radio.value.tune({
+  listening.value.tune({
     hz: frequency.hz,
     mode: frequency.mode,
     satName: `${airport.name} ${frequency.label}`,
